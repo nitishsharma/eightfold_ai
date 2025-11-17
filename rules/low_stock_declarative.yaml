@@ -1,0 +1,22 @@
+id: low_stock_declarative
+name: "Low Stock Alert"
+priority: 1
+enabled: true
+conditions:
+  - type: "simple"
+    field: "event_type"
+    operator: "equals"
+    value: "low_stock"
+  - type: "simple"
+    field: "metadata.current_stock"
+    operator: "less_than_or_equal"
+    value: 10
+actions:
+  - type: "email"
+    template: "low_stock"
+    recipients: ["inventory-manager@example.com"]
+  - type: "push_notification"
+    user_id: "inventory-manager"
+    title: "Low Stock Alert"
+    message: "Product ${product_id} is running low: ${metadata.current_stock} units"
+

@@ -1,0 +1,135 @@
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "kafka:9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Legacy processor (kept for backward compatibility)
+  processor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./rules:/app/rules
+      - ./config:/app/config
+      - ./producers:/app/producers
+      - ./processor:/app/processor
+      - ./utils:/app/utils
+      - ./services:/app/services
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      RULE_REGISTRY_PATH: /app/config/rule_registry.json
+      RULES_DIR: /app/rules
+    command: python -m processor.rule_engine
+    restart: "no"  # Disabled by default, use new services instead
+
+  # Rule Evaluator Service - Independently scalable
+  rule_evaluator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./rules:/app/rules
+      - ./config:/app/config
+      - ./processor:/app/processor
+      - ./services:/app/services
+      - ./utils:/app/utils
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      RULE_REGISTRY_PATH: /app/config/rule_registry.json
+      RULES_DIR: /app/rules
+      ACTION_QUEUE_TOPIC: action_queue
+      INSTANCE_ID: evaluator_1
+    command: python -m services.rule_evaluator
+    restart: unless-stopped
+
+  # Action Executor Service - Independently scalable
+  action_executor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./processor:/app/processor
+      - ./services:/app/services
+      - ./utils:/app/utils
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      ACTION_QUEUE_TOPIC: action_queue
+      INSTANCE_ID: executor_1
+    command: python -m services.action_executor
+    restart: unless-stopped
+
+  user_activity_producer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./producers:/app/producers
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    command: python -m producers.user_activity_producer
+    restart: unless-stopped
+
+  inventory_producer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./producers:/app/producers
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    command: python -m producers.inventory_producer
+    restart: unless-stopped
+
+  payment_producer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./producers:/app/producers
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    command: python -m producers.payment_producer
+    restart: unless-stopped
+

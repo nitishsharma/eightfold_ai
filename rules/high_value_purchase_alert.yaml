@@ -1,0 +1,24 @@
+id: high_value_purchase_alert
+name: "Alert on High Value Purchases"
+priority: 1
+enabled: true
+conditions:
+  - type: "simple"
+    field: "event_type"
+    operator: "equals"
+    value: "payment_success"
+  - type: "simple"
+    field: "metadata.amount"
+    operator: "greater_than"
+    value: 500
+actions:
+  - type: "email"
+    template: "high_value_purchase"
+    recipients: ["fraud-team@company.com"]
+  - type: "webhook"
+    url: "https://api.company.com/fraud/analyze"
+    payload:
+      transaction_id: "${transaction_id}"
+      amount: "${metadata.amount}"
+      user_id: "${user_id}"
+

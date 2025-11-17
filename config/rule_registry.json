@@ -1,0 +1,12 @@
+{
+  "user_activity": [
+    "cart_reminder_declarative"
+  ],
+  "inventory": [
+    "low_stock_declarative"
+  ],
+  "payments": [
+    "high_value_purchase_alert"
+  ]
+}
+

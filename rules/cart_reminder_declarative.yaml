@@ -1,0 +1,18 @@
+id: cart_reminder_declarative
+name: "Cart Reminder (24 hours)"
+priority: 2
+enabled: true
+conditions:
+  - type: "simple"
+    field: "event_type"
+    operator: "equals"
+    value: "add_to_cart"
+actions:
+  - type: "schedule_task"
+    task_name: "cart_reminder"
+    delay_seconds: 86400
+    payload:
+      user_id: "${user_id}"
+      product_id: "${metadata.product_id}"
+      quantity: "${metadata.quantity}"
+
